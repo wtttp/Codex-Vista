@@ -1,0 +1,15 @@
+fonts.json
+wallpaper.json
+width.txt
+status.txt
+wall-*.tmp
+*.log
+*.bak
+*.exe
+*.lnk
+*.zip
+.env*
+node_modules/
+backup*/
+.vscode/
+.idea/
