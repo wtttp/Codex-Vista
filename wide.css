@@ -1,15 +1,37 @@
-/* Visible content cap. Only chat columns, never the app shell. */
+/* Size each transcript and composer column once, even when nested. */
 :root[data-codex-window-type="electron"] :is(
   [data-thread-user-message-navigation-content],
-  [data-thread-scroll-footer] .mx-auto.w-full[class*="--thread-body-max-width"]:has([data-codex-composer-root]),
-  [data-thread-scroll-footer] .mx-auto.w-full[class*="--thread-content-max-width"]:has([data-codex-composer-root]),
+  [data-thread-scroll-footer] [data-pip-obstacle="thread-footer"],
+  [data-thread-scroll-footer] .mx-auto.w-full[class*="--thread-"]:has([data-codex-composer-root], [data-composer-body], WORK_FORM),
+  [data-thread-scroll-footer] WORK_FORM.mx-auto.w-full,
   [data-thread-scroll-footer] [data-codex-composer-root].mx-auto.w-full,
-  [data-thread-scroll-footer] [data-codex-composer-root] .mx-auto.w-full[class*="max-w-(--thread-"]
-):not(:is([data-thread-user-message-navigation-content], [data-thread-scroll-footer] .mx-auto.w-full[class*="--thread-"]:has([data-codex-composer-root]), [data-thread-scroll-footer] [data-codex-composer-root].mx-auto.w-full) *) {
+  [data-thread-scroll-footer] [data-codex-composer-root] .mx-auto.w-full[class*="max-w-(--thread-"],
+  .mx-auto.w-full[class*="--thread-body-max-width"][class*="--thread-composer-bottom-inset"]:has([data-codex-composer-root], [data-composer-body]):not(.messaging-root *)
+):not(:is([data-thread-user-message-navigation-content], [data-thread-scroll-footer] [data-pip-obstacle="thread-footer"], [data-thread-scroll-footer] .mx-auto.w-full[class*="--thread-"]:has([data-codex-composer-root], [data-composer-body]), [data-thread-scroll-footer] [data-codex-composer-root].mx-auto.w-full) *) {
   --thread-content-max-width: 100% !important;
   --thread-content-responsive-max-width: 100% !important;
   box-sizing: border-box !important;
   width: 100% !important;
   max-width: min(100%, calc(max(736px, PERCENT_VALUE) + 2 * var(--thread-body-inline-padding, var(--padding-toolbar, 0px)))) !important;
   margin-inline: auto !important;
+}
+
+/* Dot has a separate timeline and footer. Keep its full-width scroll surface intact. */
+:root[data-codex-window-type="electron"] DOT_PANE :is(
+  .conversation-viewport > .messages-scroll > .message-list,
+  .composer-wrap:has([data-dot-composer])
+):not(.reply-chain-panel *) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: min(100%, calc(max(736px, PERCENT_VALUE) + 2 * var(--thread-body-inline-padding, var(--padding-toolbar, 0px)))) !important;
+  margin-inline: auto !important;
+  --thread-content-responsive-max-width: 100% !important;
+}
+:root[data-codex-window-type="electron"] DOT_PANE .composer-wrap .mx-auto.w-full[class*="--thread-body-max-width"]:has([data-dot-composer]) {
+  max-width: 100% !important;
+}
+
+/* In compact mode the gutter belongs to the nested composer wrapper. */
+:root[data-codex-window-type="electron"] [data-thread-scroll-footer] [data-pip-obstacle="thread-footer"] .mx-auto.w-full:is(.max-w-3xl, [class*="max-w-(--thread-"]):has([data-codex-composer-root], [data-composer-body]) {
+  max-width: 100% !important;
 }

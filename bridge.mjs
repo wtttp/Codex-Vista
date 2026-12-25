@@ -1,9 +1,13 @@
 import {spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 const sheet=readFileSync(new URL('./wide.css',import.meta.url),'utf8');
+// Limit room styles to Dot. Normal messaging, floating previews and reply threads share its layout.
+export const dotPane='.messaging-root:not([data-floating]) .thread-pane:not([inert],[aria-hidden="true"])'+
+  ':is(:has([data-dot-composer]),:has(.message-row[data-dot-message]):not(:has([data-role="composer"])))';
+export const workForm='form[data-thread-find-composer="true"][data-composer-placement]:not([data-chatgpt-composer])';
 export function css(n){
  if(!Number.isInteger(n)||n<30||n>100)throw Error('percent');
- return sheet.replace('PERCENT_VALUE',n+'%');
+ return sheet.replaceAll('PERCENT_VALUE',n+'%').replaceAll('DOT_PANE',dotPane).replaceAll('WORK_FORM',workForm);
 }
 export function connect(exe,args=[]){
  const child=spawn(exe,['--remote-debugging-pipe',...args],{stdio:['ignore','ignore','ignore','pipe','pipe'],windowsHide:false});
@@ -42,7 +46,7 @@ export function connect(exe,args=[]){
  }
  return {child,send};
 }
-export function isMain(url){return /^app:\/\/-\/index\.html(?:[?#]|$)/.test(url)}
+export function isMain(url){return /^app:\/\/-\/(?:index|detached-window)\.html(?:[?#]|$)/.test(url)}
 export async function bind(send,targetId,check=isMain){
  const {sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
  const call=(m,p)=>send(m,p,sessionId);

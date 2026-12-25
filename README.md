@@ -6,16 +6,27 @@ Unofficial Windows companion for Codex Desktop. Adjust chat width, set separate 
 
 ## 快速开始
 
-1. 使用 Microsoft Store 版 Codex，先正常启动一次。需要 PowerShell 7 和 Node.js 22+（建议 24）。启动器优先查找 Codex 缓存中的运行环境，其次查找安装在 Program Files 下的 PowerShell 7 和 Node.js。无需 npm install。
-2. [下载 v1.0.0 源码 ZIP](https://github.com/wtttp/Codex-Vista/archive/refs/tags/v1.0.0.zip)，解压到自己可写、可信的本地目录。检查源码后再运行。若组织策略禁止执行脚本，请遵循本机策略。
-3. 等待其他任务完成，保存工作，从系统托盘**完全退出** Codex。只关窗口通常会保留后台进程。
-4. 双击 `Codex-Vista.cmd`。打开已有对话，点右侧「暮色」图标。悬停时图标轻微放大并显示柔和光晕，可查看当前宽度。可以为这个文件创建名为「Codex 视界」的桌面快捷方式。在快捷方式的「属性 → 更改图标」中选择 `assets\Vista-Horizon.ico`，即可使用同款图标。升级时请将原快捷方式指向新版启动文件，保留原设置目录。普通版已运行时只会唤回原窗口。
-5. 要停用，先正常退出 Codex，再从官方入口启动。无需还原安装文件。
+1. 在 Windows x64 上安装官方 Microsoft Store 版客户端，先正常登录一次。保存工作，等任务完成后从托盘完全退出客户端。
+2. [下载 Codex-Vista.exe](https://github.com/wtttp/Codex-Vista/releases/download/v1.1.0/Codex-Vista.exe) 并放到固定目录。这个非官方启动器没有代码签名，请核对发布页上的 SHA-256。无需管理员权限。
+3. 双击 EXE，核对检测到的客户端路径、版本和运行环境。启动器会查找 Codex 缓存和 Program Files 下的 Node.js 22+。如果未找到，可安装 [Node.js 24](https://nodejs.org/) 后重新检测。EXE 使用系统自带的 Windows PowerShell 和 .NET Framework，无需单独安装 PowerShell 7。
+4. 自动检测失败时，点击「手动选择 EXE」，在可信安装目录选择官方 ChatGPT.exe 或 Codex.exe。手动选择会检查商店包或 OpenAI 签名、产品名和配套资源。其他发行版兼容性仍需实测。不要选择命令行程序或来源不明的副本。
+5. 点击「启动视界」，打开聊天并点击右侧暮色图标。连接后会记住选择。以后双击即可启动，按住 Shift 打开或传入 --setup 可重新配置。商店版建议使用自动检测，更新后会重新查找安装路径。
+6. 停用时完全退出应用，再从官方入口启动。分享时只需发送发布页链接，无须发送个人配置目录。
+
+## 从源码运行和构建
+
+商店版也可以在安装 PowerShell 7 后双击 Codex-Vista.cmd。开发者可用 Windows PowerShell 运行 .\build.ps1 编译单文件启动器，使用系统 .NET Framework 4.x 编译器。构建时仅嵌入明确列出的运行模块、图标和许可证。启动后模块释放至 %LOCALAPPDATA%\Codex-WideView\runtime\1.1.0，选择记录位于同级设置目录中的 launcher.txt。使用 Codex-Vista.exe --check 检测环境，不启动客户端。退出码 0 表示检测通过，2 表示客户端未通过检查，3 表示缺少兼容的 Node.js。
 
 ## 控件
 
 | 设置 | 行为 |
 | --- | --- |
+| 对话归属 | 对话名右侧显示 ChatGPT、ChatGPT · Work、Codex 或 Dot。Work 表示界面带有 Work 输入框或模式标记。使用工具或提高推理等级不会单独触发该标记。两种类型并排时，点击输入框查看该侧类型。空间有限时缩短或隐藏标签。 |
+| 会话位置 | 单聊时根据侧栏唯一活动项的主机信息显示本地、云端会话、云端环境、SSH、WSL 或远程设备。侧栏隐藏、标记冲突、分屏或无法确认主机时省略。主机仅表示会话连接位置，无法据此确定每条命令实际在哪台电脑执行。 |
+| 活动状态 | 根据客户端的活动标记和停止按钮显示处理中、待批准、待输入或出错。没有可靠信号时省略，不能据此断定任务已结束。打开输入框关联的位置菜单时，已选本地或已选云端代表菜单选择。云端画面只表示可见的云端电脑正在传输画面。 |
+| 提问导航 | ChatGPT 和 Work 长对话左侧的短线对应已加载的提问。悬停可预览，点击可跳转。点放大镜按关键词查找，Enter 跳到首条匹配，Esc 关闭。上下箭头分别直达顶部和最新消息。客户端按需加载旧消息时，可先跳到顶部再查找。保留原生导航。 |
+| 隐私 | 归属和状态识别只检查界面属性、控件和运行位置菜单。导航在悬停、键盘聚焦或打开目录时，在当前窗口读取已加载的用户提问用于预览和查找。视界不向外发送提问或搜索词，也不将其写入配置或日志。 |
+| Dot 聊天 | 主聊天区的消息列表、输入框、字体和背景沿用现有设置。普通消息页和浮动预览不在适配范围内。 |
 | 对话宽度 | 30%–100%，初始 61%。按可用区域计算，正文和输入框一起调节。窄窗口优先保留 736 CSS 像素阅读宽度，空间不足时继续缩小。 |
 | 字体与字号 | 正文和代码各自选择字体、字号（10–36 px），支持自定义本机字体名称。输入框跟随正文。可单独恢复默认，未安装的字体由系统回退。 |
 | 恢复原宽 | 撤销宽度覆盖，不改变字体或侧栏。 |
@@ -28,11 +39,11 @@ Unofficial Windows companion for Codex Desktop. Adjust chat width, set separate 
 - 启动器使用匿名管道连接它启动的客户端。调试协议有访问页面的权限，**只运行可信代码**。不要强制结束助手的 Node 进程，管道断开可能使 Codex 一同退出。
 - 本工具不接入聊天数据库，不需要 API Key。显示控件会检查页面结构并临时应用样式。工具不上传图片。屏幕共享、截图可能展示你的背景。
 - 为兼容旧版 Codex WideView，设置仍保存在 `%LOCALAPPDATA%\Codex-WideView`。其中 `fonts.json` 保存字体名称和字号，`width.txt` 是比例（0 代表原宽），`status.txt` 是进程号和状态，`wallpaper.json` 含未加密的 WebP 显示副本及背景参数。请勿分享这个目录。
-- 支持范围为 Windows Store 软件包 `OpenAI.Codex_2p2nqsd0c76g0` 中的 `app\ChatGPT.exe` 和单个聊天主窗口。界面以中文显示。客户端结构更新可能使控件失效，遇到问题请使用官方入口。此前的本地版本在 26.1215.4371.0 上试用，后续版本兼容性未保证。
+- 支持范围为 Windows Store 软件包 `OpenAI.Codex_2p2nqsd0c76g0` 中的 `app\ChatGPT.exe` 。主窗口和独立聊天窗口共用宽度比例。切换聊天、打开新窗口或分屏时，正文与输入框会根据各自可用空间调整。界面以中文显示。客户端结构更新可能使控件失效，遇到问题请使用官方入口。此前的本地版本在 26.1215.4371.0 上试用，后续版本兼容性未保证。
 
 ## 测试和反馈
 
-执行 `node verify-background.mjs` 运行浏览器回归测试。脚本优先在 Windows 常见安装位置查找 Edge。如果找不到 Edge、启动失败、管道握手失败或没有可用的空白测试页，会自动尝试 Chrome。每次启动使用独立的临时配置。成功连接后只运行一次测试，断言失败或中途断开都不会换浏览器重试。
+执行 `node verify-windows.mjs` 检查多窗口宽度同步、切换聊天、重载与分屏。执行 `node verify-background.mjs` 检查背景、字体、字号和基础宽度。脚本优先在 Windows 常见安装位置查找 Edge。如果找不到 Edge、启动失败、管道握手失败或没有可用的空白测试页，会自动尝试 Chrome。每次启动使用独立的临时配置。成功连接后只运行一次测试，断言失败或中途断开都不会换浏览器重试。
 
 | 退出码 | 含义 |
 | --- | --- |
@@ -46,7 +57,7 @@ Unofficial Windows companion for Codex Desktop. Adjust chat width, set separate 
 
 ## English setup
 
-Requires Microsoft Store Codex for Windows, PowerShell 7 and Node.js 22+ (24 recommended). Extract the source archive and review it. Finish active tasks, quit Codex from the tray and double-click `Codex-Vista.cmd`. Click the sunset icon at the right of a conversation. For the matching shortcut icon, choose assets/Vista-Horizon.ico in shortcut properties. Controls are in Chinese. Launch from the official shortcut after a full exit to disable Codex Vista.
+Download Codex-Vista.exe from the v1.1.0 release for Windows x64. Verify its SHA-256 before running this unsigned launcher. Install the official Microsoft Store client and Node.js 22+ if the cached runtime is unavailable. Finish any tasks, exit the client completely, and open the launcher. Confirm the detected client or select a trusted official installation. Hold Shift when opening to reconfigure. The source-only CMD alternative requires PowerShell 7. To disable Vista, quit the client and start it from its official shortcut.
 
 The helper uses a privileged debugging pipe. Only run trusted copies. Keep the helper running until Codex exits. For compatibility with previous versions, settings and an unencrypted wallpaper copy remain in `%LOCALAPPDATA%\Codex-WideView`. Client updates may break compatibility.
 

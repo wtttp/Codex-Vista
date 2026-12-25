@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dataFile } from './paths.mjs';
+import { dotPane, workForm } from './bridge.mjs';
 
 export function validateFont(value) {
   if (typeof value !== 'string' || !/^[\p{L}\p{N} ._+-]{0,64}$/u.test(value)) throw Error('字体名不合法');
@@ -18,9 +19,10 @@ export function normalize(settings) {
 
 export function fontCSS(settings) {
   const {body, code, bodySize, codeSize} = normalize(settings);
-  const chat = ':root[data-codex-window-type="electron"] [data-thread-user-message-navigation-content]';
-  const editor = ':root[data-codex-window-type="electron"] [data-codex-composer-root] :is(.ProseMirror,textarea,[contenteditable="true"])';
-  const prose = ':is([data-user-message-bubble],[data-markdown-text-style="assistant-message"],[class*="MarkdownRoot-"],.markdown,.text-size-chat)';
+  const root = ':root[data-codex-window-type="electron"] ';
+  const chat = root+':is([data-thread-user-message-navigation-content],'+dotPane+' .conversation-viewport > .messages-scroll > .message-list)';
+  const editor = root+':is([data-codex-composer-root]:not(.messaging-root *),'+workForm+','+dotPane+' [data-dot-composer]) :is(.ProseMirror,textarea,[contenteditable="true"])';
+  const prose = ':is([data-user-message-bubble],[data-markdown-text-style="assistant-message"],[class*="MarkdownRoot-"],.markdown,.text-size-chat,.message-text,[data-dot-selectable-message])';
   const fixed = ':is(pre,code,kbd,.text-size-code,.font-mono,[data-code-block])';
   const safe = ':not(:is(.katex,.katex *,.MathJax,.MathJax *,math,math *,mjx-container,mjx-container *))';
   const bodyName = body ? '"' + body + '", system-ui, sans-serif' : '';

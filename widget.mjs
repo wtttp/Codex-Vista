@@ -1,7 +1,8 @@
 import {fontPanel,fontStore,fontCSS,validateFont} from './fonts.mjs';
 import {background} from './background.mjs';
+import {navigation} from './navigation.mjs';
 import {createStore} from './wall-store.mjs';
-import {isMain} from './bridge.mjs';
+import {isMain,dotPane,workForm} from './bridge.mjs';
 function updateFontSheet(text){
   const old=globalThis.wideViewFontSheet;
   if(!old&&!text)return;
@@ -16,7 +17,208 @@ function updateFontSheet(text){
   if(!document.adoptedStyleSheets.includes(sheet))document.adoptedStyleSheets=[...others,sheet];
   globalThis.wideViewFontSheet=sheet;
 }
-function install(initial,background,saved,fontPanel,fonts,validFont){
+// Runs in the widget's isolated world. Use UI attributes, never message text or IDs.
+function conversationLabels(shell,el,dotPane,workForm,navigate){
+  // Keep the badge in Vista's shadow tree, outside the app's title button and flex layout.
+  const pill=el(shell,'span','','position:fixed;visibility:hidden;transform:translateY(-50%);'+
+    'padding:0 8px;border-radius:10px;white-space:nowrap;pointer-events:none;user-select:none;'+
+    'font:550 12px/20px system-ui;letter-spacing:.1px;background:color-mix(in srgb,currentColor 12%,transparent)');
+  pill.setAttribute('role','status');
+  pill.setAttribute('data-vista-badge','');
+  const gpt='[data-chatgpt-composer]';
+  const codex=':is([data-codex-composer-root],[data-codex-composer="true"]):not(.messaging-root *)';
+  const gptTurn='[data-chatgpt-conversation-turn],[data-chatgpt-assistant-response]';
+  const codeTurn='[data-local-conversation-final-assistant],[data-local-conversation-user-anchor]';
+  const visible=node=>{
+    if(node.closest('[hidden],[inert],[aria-hidden="true"]'))return false;
+    if(!node.checkVisibility({visibilityProperty:true,opacityProperty:true,contentVisibilityAuto:true}))return false;
+    const r=node.getBoundingClientRect();
+    return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth;
+  };
+  const content='[data-thread-user-message-navigation-content]';
+  const scroll='.thread-scroll-container,[data-thread-scroll-container]';
+  const excluded='aside,[data-sidebar-navigation-root],[role="dialog"],[data-codex-inactive-chat-pane],[data-app-shell-active-page="false"]';
+  const usable=node=>!node.closest(excluded)&&visible(node);
+  // Only use the active sidebar route for a single pane. Selection and hover are not activation.
+  function single(type,inputs){
+    if(type==='Dot')return {type,inputs};
+    const active='[data-interactive-row-link][aria-current="page"]';
+    const chat='[data-sidebar-chatgpt-conversation-key] '+active+','+
+      active+':is([href^="/c/"],[href^="#/c/"],[href^="/g/"][href*="/c/"])';
+    const local='[data-app-action-sidebar-thread-active="true"][data-app-action-sidebar-thread-kind="local"]';
+    const chats=Array.from(document.querySelectorAll(chat)).filter(visible);
+    const tasks=Array.from(document.querySelectorAll(local)).filter(n=>visible(n)||
+      Array.from(n.querySelectorAll('[data-thread-title]')).some(visible));
+    if((!type||type==='Codex')&&chats.length&&!tasks.length)type='ChatGPT';
+    if(!type&&tasks.length&&!chats.length)type='Codex';
+    const row=chats.length+tasks.length===1?(type==='Codex'?tasks[0]:chats[0]):null;
+    return {type:type||'未识别',inputs,row,singlePane:true};
+  }
+  // The thread host describes the session. It cannot identify the executor of every tool call.
+  function hostName(row){
+    const host=row?.getAttribute('data-app-action-sidebar-thread-host-id')||'';
+    if(host==='local')return '本地';
+    if(host==='durable')return '云端会话';
+    if(host.startsWith('environment-git:hosted:'))return '云端环境';
+    if(host.startsWith('remote-ssh')||host.startsWith('ssh:'))return 'SSH';
+    if(host.startsWith('remote-wsl:'))return 'WSL';
+    if(host.startsWith('remote-control:'))return '远程设备';
+  }
+  function activity(row,inputs){
+    const indicator=row?.closest('[data-sidebar-indicator]')||row?.querySelector('[data-sidebar-indicator]');
+    switch(indicator?.getAttribute('data-sidebar-indicator')){
+      case 'approval':return '待批准';
+      case 'input':return '待输入';
+      case 'working':case 'workingWithSideChatError':return '处理中';
+      case 'error':return '出错';
+    }
+    const stop='button:is([aria-label="Stop"],[aria-label="Stop generation"],[aria-label="停止"],[aria-label="停止生成"]):not(:disabled,[aria-disabled="true"])';
+    if(inputs.some(input=>Array.from(input.querySelectorAll(stop)).some(n=>
+      usable(n)&&!n.closest('[contenteditable="true"],[role="menu"],[data-composer-attachments-row]'))))return '处理中';
+  }
+  // Only inspect the open native run-location menu connected to this composer.
+  function selection(inputs){
+    const trigger='[data-composer-navigation-target="run-location"][aria-expanded="true"][aria-controls]';
+    for(const input of inputs){
+      const button=input.querySelector(trigger);
+      if(!button||!usable(button))continue;
+      const menu=document.getElementById(button.getAttribute('aria-controls'));
+      if(!menu?.matches('[role="menu"]')||!visible(menu)||menu.closest(content))continue;
+      const checked=menu.querySelectorAll('[role="menuitemradio"][aria-checked="true"]');
+      if(checked.length!==1||!visible(checked[0]))continue;
+      const option=(checked[0].getAttribute('aria-label')||checked[0].innerText).trim().split('\n')[0].trim();
+      if(/^(In the cloud|在云端|云端|在云端运行)$/i.test(option))return '已选云端';
+      if(/^(On your computer|在你的电脑上|在您的电脑上|在此电脑上|在本地运行|本地)$/i.test(option))return '已选本地';
+    }
+  }
+  function details({type,inputs=[],row,singlePane}){
+    const base=type==='Work'?'ChatGPT · Work':type;
+    if(!['ChatGPT','Work','Codex'].includes(type))return [base];
+    const state=activity(row,inputs);
+    let place=type==='Codex'?hostName(row):null;
+    if(!place&&singlePane&&Array.from(document.querySelectorAll('[data-codex-cloud-computer] [data-streaming="true"]'))
+      .some(n=>usable(n)&&!n.closest(content)))place='云端画面';
+    if(!place)place=selection(inputs);
+    return [base,place,state].filter(Boolean);
+  }
+  function composerType(inputs){
+    // The shared editor can expose Codex attributes inside a ChatGPT form.
+    const active=inputs.filter(n=>n.contains(document.activeElement));
+    const current=active.length?active:inputs;
+    // In the shared ChatGPT form the ordinary chat flag is omitted in Work mode.
+    if(current.some(n=>n.closest(workForm+',[data-merged-composer-mode="work"]')))return 'Work';
+    if(current.some(n=>n.closest(gpt)))return 'ChatGPT';
+    return inputs.length?'Codex':null;
+  }
+  function paneType(box,inputs){
+    if(box.matches(dotPane))return 'Dot';
+    const composer=composerType(inputs);
+    if(composer==='Work'||box.closest('[data-work-side-chat="true"]'))return 'Work';
+    // A full ChatGPT form identifies the conversation even when a tool turn uses local markup.
+    if(inputs.some(n=>n.closest('form[data-chatgpt-composer][data-thread-find-composer="true"][data-composer-placement]')))return 'ChatGPT';
+    // In a long chat the first turn may be above the viewport. Avoid measuring every row.
+    const selector=gptTurn+','+codeTurn;
+    let turn=box.querySelector(selector);
+    const rendered=n=>!n.closest(excluded+',[hidden],[inert],[aria-hidden="true"]')&&
+      n.checkVisibility({visibilityProperty:true,opacityProperty:true});
+    if(turn&&!rendered(turn))turn=Array.from(box.querySelectorAll(selector)).find(rendered);
+    return turn?(turn.matches(gptTurn)?'ChatGPT':'Codex'):composer;
+  }
+  function identify(){
+    const inputs=Array.from(document.querySelectorAll([gpt,codex,workForm,dotPane+' [data-dot-composer]'].join(',')))
+      .filter(n=>!n.closest(content)&&usable(n));
+    const boxes=new Set(Array.from(document.querySelectorAll(dotPane)).filter(usable));
+    for(const body of document.querySelectorAll(content)){
+      if(!usable(body))continue;
+      const box=body.closest(scroll)||body;
+      if(box===body||usable(box))boxes.add(box);
+    }
+    // Some ChatGPT layouts omit the regular Codex transcript wrapper.
+    for(const port of document.querySelectorAll(scroll)){
+      if(!boxes.has(port)&&usable(port)&&port.querySelector('[data-chatgpt-conversation-turn],[data-user-message-bubble],[data-message-author-role="user"]'))boxes.add(port);
+    }
+    if(!boxes.size){
+      const turn=document.querySelector('[data-chatgpt-conversation-turn]');
+      for(let p=turn?.parentElement;p&&p!==document.body;p=p.parentElement){
+        if(p.scrollHeight>p.clientHeight&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY)&&usable(p)){
+          boxes.add(p);break;
+        }
+      }
+    }
+    const unique=[...boxes];
+    const panes=unique.filter(box=>!unique.some(other=>other!==box&&other.contains(box)));
+    if(panes.length<2){
+      const info=single(panes.length?paneType(panes[0],inputs):composerType(inputs),inputs);
+      navigate(panes.map(box=>({box,type:info.type})));
+      return info;
+    }
+
+    // Associate each transcript only with composers in its own branch of the layout.
+    const views=panes.map(box=>{
+      let root=box;
+      while(root.parentElement&&!panes.some(p=>p!==box&&root.parentElement.contains(p)))root=root.parentElement;
+      const own=inputs.filter(n=>root.contains(n));
+      const independent=own.length>0||box.matches(scroll)||box.matches(dotPane);
+      return {box,root,independent,inputs:own,rect:box.getBoundingClientRect(),type:paneType(box,own)};
+    }).filter(v=>v.type);
+    navigate(views);
+    const focused=views.find(v=>v.root.contains(document.activeElement));
+    if(focused)return focused;
+    for(const a of views)for(const b of views){
+      if(!a.independent||!b.independent||a.type===b.type)continue;
+      const x=a.rect,y=b.rect;
+      if(x.right<=y.left||x.bottom<=y.top)return {type:'分屏'};
+    }
+    // During a switch the new pane can temporarily cover the old one.
+    for(const view of views){
+      const {root,rect}=view;
+      const x=(Math.max(0,rect.left)+Math.min(innerWidth,rect.right))/2;
+      const y=(Math.max(0,rect.top)+Math.min(innerHeight,rect.bottom))/2;
+      if(root.contains(document.elementFromPoint(x,y)))return view;
+    }
+    return views[0]||{type:composerType(inputs)||'未识别'};
+  }
+  // The conversationTitle button wraps the truncated title and its chevron.
+  const titleSelector='.conversation-header-control:is(.max-w-full.min-w-0,:has(.truncate))';
+  function titleRect(){
+    for(const node of document.querySelectorAll(titleSelector)){
+      if(!visible(node)||node.closest('[data-sidebar-navigation-root],[role="dialog"]'))continue;
+      const r=node.getBoundingClientRect();
+      if(r.top>=0&&r.top<110&&r.height<=64)return r;
+    }
+  }
+  function available(x,y,width){
+    if(x+width+8>innerWidth)return false;
+    for(let dx=0;dx<width+10;dx+=10){
+      const hit=document.elementFromPoint(x+Math.min(width,dx),y);
+      if(hit?.closest('button,a,[role="button"],[role="menu"],[role="dialog"],input,[contenteditable="true"]'))return false;
+    }
+    return true;
+  }
+  return ()=>{
+    const info=identify(),type=info.type;
+    const r=titleRect();
+    if(!r){pill.style.visibility='hidden';return}
+    const parts=details(info),full=parts.join(' · ');
+    if(pill.getAttribute('aria-label')!==full){
+      pill.setAttribute('aria-label',full);
+      pill.style.color=type==='ChatGPT'?'light-dark(#067054,#82e3be)':
+        type==='Work'?'light-dark(#7341a8,#d4b2ff)':
+        type==='Dot'?'light-dark(#99450d,#ffc091)':
+        type==='Codex'?'light-dark(#235cad,#abcfff)':'light-dark(#56606e,#c4cbd6)';
+    }
+    const x=r.right+8,y=r.top+r.height/2;
+    pill.style.left=x+'px';
+    pill.style.top=y+'px';
+    for(const label of new Set([full,parts[0],type])){
+      if(pill.textContent!==label)pill.textContent=label;
+      if(available(x,y,pill.offsetWidth)){pill.style.visibility='visible';return}
+    }
+    pill.style.visibility='hidden';
+  };
+}
+
+function install(initial,background,saved,fontPanel,fonts,validFont,labels,dotPane,workForm,navigation){
   if(globalThis.wideView?.alive())return;
   const host=document.createElement('div');
   host.id='wideview-control';
@@ -76,14 +278,17 @@ function install(initial,background,saved,fontPanel,fonts,validFont){
   for(const n of [50,61,70,80,100])el(row,'button',n+'%',btn+'padding:5px').onclick=()=>change(n);
   el(panel,'button','恢复原宽',btn+'width:100%;margin-top:12px').onclick=()=>change(0);
   const typography=fontPanel({panel,el,btn},fonts,validFont);
-  const wall=background({panel,el,btn},saved);
+  const wall=background({panel,el,btn},saved,dotPane);
   function show(on){panel.hidden=!on;toggle.setAttribute('aria-expanded',String(on))}
   toggle.onclick=()=>show(panel.hidden);
   shell.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){show(false);toggle.focus()}};
   document.addEventListener('pointerdown',e=>{if(!panel.hidden&&e.target!==host)show(false)},true);
   display(initial);show(false);document.body.append(host);
+  const updateLabels=labels(shell,el,dotPane,workForm,navigation(shell,el));
+  updateLabels();
   globalThis.wideView={wall,typography,alive:()=>host.isConnected,sync(n){
     if(!host.isConnected)return -2;
+    updateLabels();
     if(pending!==null){const v=pending;pending=null;return v}
     if(n!==value)display(n);
     return -1;
@@ -105,7 +310,7 @@ export async function mount(call,n,check=isMain,store=createStore(),prefs=fontSt
     await evaluate('('+updateFontSheet.toString()+')('+JSON.stringify(text)+')');
   }
   const initial=prefs.read();
-  await evaluate('('+install.toString()+')('+n+','+background.toString()+','+JSON.stringify(store.get())+','+fontPanel.toString()+','+JSON.stringify(initial)+','+validateFont.toString()+')');
+  await evaluate('('+install.toString()+')('+n+','+background.toString()+','+JSON.stringify(store.get())+','+fontPanel.toString()+','+JSON.stringify(initial)+','+validateFont.toString()+','+conversationLabels.toString()+','+JSON.stringify(dotPane)+','+JSON.stringify(workForm)+','+navigation.toString()+')');
   await applyFonts(initial);
   return async v=>{
     if(!valid(v))throw Error('percent');

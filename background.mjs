@@ -1,5 +1,5 @@
 // This function runs only inside WideView's isolated renderer context.
-export function background({panel,el,btn},saved){
+export function background({panel,el,btn},saved,dotPane){
  const defaults={enabled:true,alpha:85,mode:'cover',x:50,y:50,blur:0};
  let opts={...defaults,...saved?.options}, image=null, data='', generation=0, dirty=false, revision=0,saveAt=0;
  const group=el(panel,'div','','border-top:1px solid #8885;margin-top:15px;padding-top:14px');
@@ -52,7 +52,7 @@ export function background({panel,el,btn},saved){
  function paint(){
    if(!image||!opts.enabled||!panel.isConnected){detach();return}
    const visible=new Set();
-   const scroll='.thread-scroll-container,[data-thread-scroll-container]';
+   const scroll='.thread-scroll-container,[data-thread-scroll-container],'+dotPane+' .conversation-viewport > .messages-scroll';
    const content='[data-thread-user-message-navigation-content]';
    // Cached threads can precede the active one. Empty chats may have only a scroller.
    for(const node of document.querySelectorAll(scroll+','+content)){

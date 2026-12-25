@@ -133,6 +133,13 @@ async function verify({dir,send,page}) {
  assert.deepEqual(styled[3],native[3]);
  assert.throws(()=>fontCSS({...fontStore(fontURL).read(),body:'a";color:red'}));
  assert.equal(fontStore(fontURL).read().bodySize,22);
+ const dot='<section class="messaging-root" id="dot"><main class="thread-pane"><div class="conversation-viewport"><div class="messages-scroll" id="dot-scroll" style="height:780px"><div class="message-list"><div class="message-row"><div class="message-text">hello <code>test</code></div></div></div></div></div><div class="composer-wrap"><div data-dot-composer data-codex-composer-root><textarea></textarea></div></div></main></section>';
+ await checkViews("document.querySelector('#first').hidden=true;document.querySelector('#first').insertAdjacentHTML('afterend',"+JSON.stringify(dot)+")",['dot-scroll']);
+ assert.deepEqual(await evalPage("['.message-text','.message-text code','#dot textarea','aside'].map(q=>getComputedStyle(document.querySelector(q)).fontSize)"),['22px','17px','22px','16px']);
+ await checkViews("document.querySelector('[data-dot-composer]').removeAttribute('data-dot-composer')",[]);
+ assert.equal(await evalPage("getComputedStyle(document.querySelector('.message-text')).fontSize"),'16px');
+ await checkViews("document.querySelector('#dot').remove();document.querySelector('#first').hidden=false",['first']);
+ console.log('Dot background, typography, ordinary messages exclusion and return OK');
  await input(await field('INPUT','透明度'),60);
  assert.equal(await opacity(),'0.4');
  await input(await field('INPUT','模糊'),3);
